@@ -1,6 +1,7 @@
 "use server";
 
 import { suggestFertilizersPesticides } from '@/ai/flows/suggest-fertilizers-pesticides';
+import { identifyCrop } from '@/ai/flows/identify-crop-flow';
 import { z } from 'zod';
 import type { DiseaseInfo, AgriHealthResult } from './types';
 
@@ -32,6 +33,36 @@ const formSchema = z.object({
   availableResources: z.string().min(10),
   image: z.any(),
 });
+
+export async function identifyCropFromImage(formData: FormData): Promise<{ data: { crop: string } | null; error: string | null }> {
+  try {
+    const image = formData.get('image');
+    if (!image || !(image instanceof File)) {
+      return { data: null, error: 'Image is required.' };
+    }
+
+    const imageBuffer = await image.arrayBuffer();
+    const imageDataUri = `data:${image.type};base64,${Buffer.from(imageBuffer).toString('base64')}`;
+
+    const result = await identifyCrop({ imageDataUri });
+
+    if (!result.crop || result.crop.toLowerCase() === 'unknown') {
+        return { data: null, error: 'Could not identify the crop from the image.' };
+    }
+
+    return {
+      data: {
+        crop: result.crop
+      },
+      error: null
+    };
+
+  } catch (e) {
+    console.error(e);
+    const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
+    return { data: null, error: `Failed to identify crop: ${errorMessage}` };
+  }
+}
 
 
 export async function detectDiseaseAndSuggest(formData: FormData): Promise<{ data: AgriHealthResult | null; error: string | null }> {

@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import type { AgriHealthResult } from "@/lib/types";
-import { detectDiseaseAndSuggest } from "@/lib/actions";
+import { detectDiseaseAndSuggest, identifyCropFromImage } from "@/lib/actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
@@ -39,6 +39,7 @@ type FormValues = z.infer<typeof formSchema>;
 export default function AgriHealthWizard() {
   const [result, setResult] = useState<AgriHealthResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isIdentifyingCrop, setIsIdentifyingCrop] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [mode, setMode] = useState<"upload" | "camera">("upload");
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
@@ -113,6 +114,34 @@ export default function AgriHealthWizard() {
     };
   }, [mode, toast, facingMode]);
 
+  const autofillFormFromImage = async (file: File) => {
+    setIsIdentifyingCrop(true);
+    form.setValue("crop", "");
+    form.setValue("availableResources", "");
+    
+    const formData = new FormData();
+    formData.append("image", file);
+    
+    const { data, error } = await identifyCropFromImage(formData);
+    
+    if (error || !data) {
+        toast({
+            variant: "destructive",
+            title: "Could Not Identify Crop",
+            description: error || "Failed to determine the crop type from the image.",
+        });
+    } else {
+        form.setValue("crop", data.crop, { shouldValidate: true });
+        form.setValue("availableResources", "Standard budget and equipment for a small farm.", { shouldValidate: true });
+        toast({
+            title: "Crop Identified!",
+            description: `We've autofilled the form with the detected crop: ${data.crop}.`,
+        });
+    }
+    
+    setIsIdentifyingCrop(false);
+  };
+
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -123,6 +152,7 @@ export default function AgriHealthWizard() {
       };
       reader.readAsDataURL(file);
       form.setValue("image", event.target.files);
+      autofillFormFromImage(file);
     }
   };
 
@@ -145,6 +175,7 @@ export default function AgriHealthWizard() {
           const dataTransfer = new DataTransfer();
           dataTransfer.items.add(file);
           form.setValue("image", dataTransfer.files);
+          autofillFormFromImage(file);
         }
       }, "image/webp");
 
@@ -274,7 +305,16 @@ export default function AgriHealthWizard() {
                     <FormItem>
                       <FormLabel>Crop Type</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., Tomato, Potato, Wheat" {...field} />
+                        <div className="relative">
+                          <Input 
+                            placeholder="Auto-filled after image selection" 
+                            {...field} 
+                            readOnly={isIdentifyingCrop}
+                          />
+                          {isIdentifyingCrop && (
+                            <Loader2 className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin" />
+                          )}
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -288,14 +328,18 @@ export default function AgriHealthWizard() {
                     <FormItem>
                       <FormLabel>Available Resources</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="e.g., Budget for pesticides, standard spraying equipment" {...field} />
+                        <Textarea 
+                          placeholder="Auto-filled after image selection" 
+                          {...field} 
+                          readOnly={isIdentifyingCrop}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
 
-                <Button type="submit" disabled={isLoading} size="lg" className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
+                <Button type="submit" disabled={isLoading || isIdentifyingCrop} size="lg" className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
                   {isLoading ? (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   ) : (
@@ -417,5 +461,3 @@ export default function AgriHealthWizard() {
     </div>
   );
 }
-
-    
