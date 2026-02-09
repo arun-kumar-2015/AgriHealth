@@ -79,9 +79,9 @@ const prompt = ai.definePrompt({
   Symptoms: {{{symptoms}}}
   Available Resources: {{{availableResources}}}
 
-  For each fertilizer and pesticide recommendation, provide the product name, a description of its use, a placeholder image URL, and a hint for a real image.
+  For each fertilizer and pesticide recommendation, provide the product name, a description of its use, a placeholder image URL, and a hint for a real image. The image should look like product packaging (e.g., a bottle of liquid, a bag of powder, or a packet).
   The image URL should be from picsum.photos in the format https://picsum.photos/seed/{a-random-word}/400/300. Use a different random word for each image.
-  For the image hint, provide one or two keywords that could be used to find a real image of the product.
+  For the image hint, provide one or two keywords that could be used to find a real image of the product packaging, like "fertilizer bottle" or "pesticide powder bag".
 
   Respond with a JSON object that adheres to the output schema.`,
 });
