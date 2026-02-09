@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Upload, Leaf, FlaskConical, Bug, Info, Camera } from "lucide-react";
+import { Loader2, Upload, Leaf, FlaskConical, Bug, Info, Camera, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,6 +42,7 @@ export default function AgriHealthWizard() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [mode, setMode] = useState<"upload" | "camera">("upload");
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -66,7 +67,6 @@ export default function AgriHealthWizard() {
         const stream = videoRef.current.srcObject as MediaStream;
         stream.getTracks().forEach((track) => track.stop());
         videoRef.current.srcObject = null;
-        setHasCameraPermission(null);
       }
     };
 
@@ -82,8 +82,11 @@ export default function AgriHealthWizard() {
         return;
       }
 
+      stopCamera();
+      setHasCameraPermission(null);
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } });
         setHasCameraPermission(true);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -108,7 +111,7 @@ export default function AgriHealthWizard() {
     return () => {
       stopCamera();
     };
-  }, [mode, toast]);
+  }, [mode, toast, facingMode]);
 
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -149,6 +152,10 @@ export default function AgriHealthWizard() {
     }
   };
   
+  const handleFlipCamera = () => {
+    setFacingMode(prev => prev === 'environment' ? 'user' : 'environment');
+  };
+
   const onSubmit = async (values: FormValues) => {
     setIsLoading(true);
     setResult(null);
@@ -184,13 +191,18 @@ export default function AgriHealthWizard() {
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                 <div className="grid grid-cols-2 gap-2">
-                    <Button type="button" variant={mode === 'upload' ? 'default' : 'outline'} onClick={() => setMode('upload')}>
-                      <Upload className="mr-2 h-4 w-4" /> Upload Image
+                 <div className="flex gap-2 items-center">
+                    <Button type="button" variant={mode === 'upload' ? 'default' : 'outline'} onClick={() => setMode('upload')} className="flex-1">
+                      <Upload className="mr-2 h-4 w-4" /> Upload
                     </Button>
-                    <Button type="button" variant={mode === 'camera' ? 'default' : 'outline'} onClick={() => setMode('camera')}>
-                      <Camera className="mr-2 h-4 w-4" /> Use Camera
+                    <Button type="button" variant={mode === 'camera' ? 'default' : 'outline'} onClick={() => setMode('camera')} className="flex-1">
+                      <Camera className="mr-2 h-4 w-4" /> Camera
                     </Button>
+                    {mode === 'camera' && (
+                      <Button type="button" variant="outline" size="icon" onClick={handleFlipCamera} title="Flip camera">
+                        <RefreshCw className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
 
                 <FormField
@@ -405,3 +417,5 @@ export default function AgriHealthWizard() {
     </div>
   );
 }
+
+    
