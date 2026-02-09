@@ -200,7 +200,7 @@ export default function AgriHealthWizard() {
                     <FormItem>
                       <FormLabel>Crop Image</FormLabel>
                       <FormControl>
-                        <>
+                        <div>
                           {mode === 'upload' && (
                             <div className="relative w-full aspect-[4/3] rounded-lg border-2 border-dashed border-muted-foreground/50 flex flex-col justify-center items-center text-center cursor-pointer hover:bg-accent/20 transition-colors"
                               onClick={() => fileInputRef.current?.click()}>
@@ -248,7 +248,7 @@ export default function AgriHealthWizard() {
                               </Button>
                             </div>
                           )}
-                        </>
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
