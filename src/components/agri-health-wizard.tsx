@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Upload, Leaf, FlaskConical, Bug, Info } from "lucide-react";
+import { Loader2, Upload, Leaf, FlaskConical, Bug, Info, Camera } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,8 @@ import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import type { AgriHealthResult } from "@/lib/types";
 import { detectDiseaseAndSuggest } from "@/lib/actions";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 const formSchema = z.object({
   crop: z.string().min(2, { message: "Crop type is required." }),
@@ -38,7 +40,13 @@ export default function AgriHealthWizard() {
   const [result, setResult] = useState<AgriHealthResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [mode, setMode] = useState<"upload" | "camera">("upload");
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  
   const { toast } = useToast();
 
   const placeholderImage = PlaceHolderImages.find(p => p.id === 'image-upload-placeholder');
@@ -52,6 +60,57 @@ export default function AgriHealthWizard() {
     },
   });
 
+  useEffect(() => {
+    const stopCamera = () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach((track) => track.stop());
+        videoRef.current.srcObject = null;
+        setHasCameraPermission(null);
+      }
+    };
+
+    const startCamera = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error("Camera not supported on this browser.");
+        setHasCameraPermission(false);
+        toast({
+          variant: "destructive",
+          title: "Camera Not Supported",
+          description: "Your browser does not support camera access.",
+        });
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasCameraPermission(true);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error("Error accessing camera:", error);
+        setHasCameraPermission(false);
+        toast({
+          variant: "destructive",
+          title: "Camera Access Denied",
+          description: "Please enable camera permissions in your browser settings.",
+        });
+      }
+    };
+
+    if (mode === 'camera') {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+
+    return () => {
+      stopCamera();
+    };
+  }, [mode, toast]);
+
+
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -61,6 +120,32 @@ export default function AgriHealthWizard() {
       };
       reader.readAsDataURL(file);
       form.setValue("image", event.target.files);
+    }
+  };
+
+  const handleCapture = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext("2d");
+      context?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+      
+      const dataUrl = canvas.toDataURL("image/webp");
+      setImagePreview(dataUrl);
+
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const file = new File([blob], "capture.webp", { type: "image/webp" });
+          const dataTransfer = new DataTransfer();
+          dataTransfer.items.add(file);
+          form.setValue("image", dataTransfer.files);
+        }
+      }, "image/webp");
+
+      setMode("upload"); // Switch back to show preview
     }
   };
   
@@ -94,11 +179,20 @@ export default function AgriHealthWizard() {
         <Card>
           <CardHeader>
             <CardTitle className="font-headline text-2xl">Analyze Your Crop</CardTitle>
-            <CardDescription>Upload an image of a plant leaf and fill in the details below.</CardDescription>
+            <CardDescription>Upload an image of a plant leaf or use your camera.</CardDescription>
           </CardHeader>
           <CardContent>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                 <div className="grid grid-cols-2 gap-2">
+                    <Button type="button" variant={mode === 'upload' ? 'default' : 'outline'} onClick={() => setMode('upload')}>
+                      <Upload className="mr-2 h-4 w-4" /> Upload Image
+                    </Button>
+                    <Button type="button" variant={mode === 'camera' ? 'default' : 'outline'} onClick={() => setMode('camera')}>
+                      <Camera className="mr-2 h-4 w-4" /> Use Camera
+                    </Button>
+                  </div>
+
                 <FormField
                   control={form.control}
                   name="image"
@@ -106,26 +200,55 @@ export default function AgriHealthWizard() {
                     <FormItem>
                       <FormLabel>Crop Image</FormLabel>
                       <FormControl>
-                        <div className="relative w-full aspect-[4/3] rounded-lg border-2 border-dashed border-muted-foreground/50 flex flex-col justify-center items-center text-center cursor-pointer hover:bg-accent/20 transition-colors"
-                          onClick={() => fileInputRef.current?.click()}>
-                          {imagePreview ? (
-                            <Image src={imagePreview} alt="Image preview" layout="fill" objectFit="cover" className="rounded-lg" />
-                          ) : (
-                            <div className="flex flex-col items-center">
-                              {placeholderImage && <Image data-ai-hint={placeholderImage.imageHint} src={placeholderImage.imageUrl} alt="Upload placeholder" width={800} height={600} className="absolute inset-0 w-full h-full object-cover rounded-lg opacity-10" />}
-                              <Upload className="h-12 w-12 text-muted-foreground mb-2" />
-                              <p className="text-muted-foreground">Click to upload or drag & drop</p>
-                              <p className="text-xs text-muted-foreground/80">PNG, JPG, WEBP up to 5MB</p>
+                        <>
+                          {mode === 'upload' && (
+                            <div className="relative w-full aspect-[4/3] rounded-lg border-2 border-dashed border-muted-foreground/50 flex flex-col justify-center items-center text-center cursor-pointer hover:bg-accent/20 transition-colors"
+                              onClick={() => fileInputRef.current?.click()}>
+                              {imagePreview ? (
+                                <Image src={imagePreview} alt="Image preview" fill className="rounded-lg object-cover" />
+                              ) : (
+                                <div className="flex flex-col items-center">
+                                  {placeholderImage && <Image data-ai-hint={placeholderImage.imageHint} src={placeholderImage.imageUrl} alt="Upload placeholder" width={800} height={600} className="absolute inset-0 w-full h-full object-cover rounded-lg opacity-10" />}
+                                  <Upload className="h-12 w-12 text-muted-foreground mb-2" />
+                                  <p className="text-muted-foreground">Click to upload or drag & drop</p>
+                                  <p className="text-xs text-muted-foreground/80">PNG, JPG, WEBP up to 5MB</p>
+                                </div>
+                              )}
+                              <Input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/png, image/jpeg, image/webp"
+                                className="hidden"
+                                onChange={handleImageChange}
+                              />
                             </div>
                           )}
-                           <Input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/png, image/jpeg, image/webp"
-                            className="hidden"
-                            onChange={handleImageChange}
-                          />
-                        </div>
+                          {mode === 'camera' && (
+                            <div className="space-y-4">
+                              <div className="w-full aspect-[4/3] rounded-lg border bg-card flex flex-col justify-center items-center text-center overflow-hidden relative">
+                                  <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                                  {hasCameraPermission === false && (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/50 p-4">
+                                      <Alert variant="destructive">
+                                        <AlertTitle>Camera Access Required</AlertTitle>
+                                        <AlertDescription>
+                                          Please allow camera access to use this feature.
+                                        </AlertDescription>
+                                      </Alert>
+                                    </div>
+                                  )}
+                                  {hasCameraPermission === null && (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                                        <Loader2 className="h-8 w-8 animate-spin text-white"/>
+                                    </div>
+                                  )}
+                              </div>
+                              <Button type="button" onClick={handleCapture} disabled={!hasCameraPermission || isLoading} className="w-full">
+                                <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                              </Button>
+                            </div>
+                          )}
+                        </>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -170,6 +293,7 @@ export default function AgriHealthWizard() {
                 </Button>
               </form>
             </Form>
+            <canvas ref={canvasRef} className="hidden" />
           </CardContent>
         </Card>
         
