@@ -336,14 +336,56 @@ export default function AgriHealthWizard() {
                   </AccordionItem>
                   <AccordionItem value="fertilizer">
                     <AccordionTrigger className="text-lg font-semibold"><FlaskConical className="mr-2 text-primary h-5 w-5" />Fertilizer Recommendations</AccordionTrigger>
-                    <AccordionContent className="text-muted-foreground px-1 whitespace-pre-line">
-                      {result.recommendations.fertilizerRecommendations}
+                    <AccordionContent className="space-y-4 px-1">
+                      {result.recommendations.fertilizerRecommendations?.length > 0 ? (
+                        result.recommendations.fertilizerRecommendations.map((rec, index) => (
+                          <div key={index} className="flex flex-col sm:flex-row gap-4 p-4 rounded-lg border bg-card">
+                            <div className="sm:w-1/3 md:w-1/4 flex-shrink-0">
+                                <Image
+                                src={rec.imageUrl}
+                                alt={rec.name}
+                                width={120}
+                                height={90}
+                                data-ai-hint={rec.imageHint}
+                                className="rounded-md object-cover w-full aspect-[4/3]"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <h4 className="font-semibold text-card-foreground">{rec.name}</h4>
+                                <p className="text-muted-foreground text-sm">{rec.description}</p>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-muted-foreground">No fertilizer recommendations available.</p>
+                      )}
                     </AccordionContent>
                   </AccordionItem>
                   <AccordionItem value="pesticide">
                     <AccordionTrigger className="text-lg font-semibold"><Bug className="mr-2 text-primary h-5 w-5" />Pesticide Recommendations</AccordionTrigger>
-                    <AccordionContent className="text-muted-foreground px-1 whitespace-pre-line">
-                      {result.recommendations.pesticideRecommendations}
+                    <AccordionContent className="space-y-4 px-1">
+                      {result.recommendations.pesticideRecommendations?.length > 0 ? (
+                        result.recommendations.pesticideRecommendations.map((rec, index) => (
+                          <div key={index} className="flex flex-col sm:flex-row gap-4 p-4 rounded-lg border bg-card">
+                            <div className="sm:w-1/3 md:w-1/4 flex-shrink-0">
+                                <Image
+                                src={rec.imageUrl}
+                                alt={rec.name}
+                                width={120}
+                                height={90}
+                                data-ai-hint={rec.imageHint}
+                                className="rounded-md object-cover w-full aspect-[4/3]"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <h4 className="font-semibold text-card-foreground">{rec.name}</h4>
+                                <p className="text-muted-foreground text-sm">{rec.description}</p>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-muted-foreground">No pesticide recommendations available.</p>
+                      )}
                     </AccordionContent>
                   </AccordionItem>
                   {result.recommendations.additionalNotes && (

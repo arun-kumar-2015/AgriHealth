@@ -24,13 +24,33 @@ export type SuggestFertilizersPesticidesInput = z.infer<
   typeof SuggestFertilizersPesticidesInputSchema
 >;
 
+const RecommendationSchema = z.object({
+  name: z.string().describe('The commercial name of the recommended product.'),
+  description: z
+    .string()
+    .describe(
+      'Instructions on how to apply the product and the recommended dosage.'
+    ),
+  imageUrl: z
+    .string()
+    .url()
+    .describe(
+      'A placeholder image URL for the product. It must be from picsum.photos.'
+    ),
+  imageHint: z
+    .string()
+    .describe(
+      'One or two keywords for a real image of the product. For example: "fertilizer bag"'
+    ),
+});
+
 const SuggestFertilizersPesticidesOutputSchema = z.object({
   fertilizerRecommendations: z
-    .string()
-    .describe('Recommendations for fertilizers to treat the disease.'),
+    .array(RecommendationSchema)
+    .describe('A list of fertilizer recommendations to treat the disease.'),
   pesticideRecommendations: z
-    .string()
-    .describe('Recommendations for pesticides to control the disease.'),
+    .array(RecommendationSchema)
+    .describe('A list of pesticide recommendations to control the disease.'),
   additionalNotes: z
     .string()
     .optional()
@@ -59,11 +79,11 @@ const prompt = ai.definePrompt({
   Symptoms: {{{symptoms}}}
   Available Resources: {{{availableResources}}}
 
-  Format your response as follows:
+  For each fertilizer and pesticide recommendation, provide the product name, a description of its use, a placeholder image URL, and a hint for a real image.
+  The image URL should be from picsum.photos in the format https://picsum.photos/seed/{a-random-word}/400/300. Use a different random word for each image.
+  For the image hint, provide one or two keywords that could be used to find a real image of the product.
 
-  Fertilizer Recommendations: [Specific fertilizer recommendations]
-  Pesticide Recommendations: [Specific pesticide recommendations]
-  Additional Notes: [Any additional precautions or advice]`,
+  Respond with a JSON object that adheres to the output schema.`,
 });
 
 const suggestFertilizersPesticidesFlow = ai.defineFlow(
